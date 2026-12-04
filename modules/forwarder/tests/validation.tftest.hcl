@@ -1,3 +1,12 @@
+# CI test tag (OIDC test only)
+provider "aws" {
+  default_tags {
+    tags = {
+      "aayoubi-test-ci-oidc" = "true"
+    }
+  }
+}
+
 
 # The below variables are all valid. We will validate them in first test, and
 # then successively override them with bad inputs.

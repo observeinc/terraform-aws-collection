@@ -19,7 +19,7 @@ jobs:
       uses: aws-actions/configure-aws-credentials@v6
       with:
         role-to-assume: ${{ secrets.AWS_CI_ROLE_ARN_TEST }}
-        aws-region: us-west-1
+        aws-region: eu-west-2
 
     - name: Delete orphaned CloudTrail trails
       # examples/simple uses random_pet naming + ci-run-id tag

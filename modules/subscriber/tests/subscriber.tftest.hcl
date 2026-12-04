@@ -1,3 +1,12 @@
+# CI test tag (OIDC test only)
+provider "aws" {
+  default_tags {
+    tags = {
+      "aayoubi-test-ci-oidc" = "true"
+    }
+  }
+}
+
 run "setup" {
   module { source = "../testing/setup" }
 }

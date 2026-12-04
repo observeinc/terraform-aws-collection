@@ -65,7 +65,7 @@ jobs:
       uses: aws-actions/configure-aws-credentials@v6
       with:
         role-to-assume: ${{ secrets.AWS_CI_ROLE_ARN_TEST }}
-        aws-region: us-west-1
+        aws-region: eu-west-2
 
     - name: checkout
       uses: actions/checkout@v7
@@ -85,12 +85,12 @@ jobs:
       id: test
       run: DIR=${{ matrix.testfile }} make test-dir
       env:
-        AWS_REGION: us-west-1
+        AWS_REGION: eu-west-2
         TF_VAR_test_run_id: ${{ github.run_id }}
 
     - name: Cleanup on failure
       if: failure() && steps.test.outcome == 'failure'
       run: terraform -chdir=${{ matrix.testfile }} destroy -auto-approve -input=false -var 'observe_customer=1' -var 'observe_token=dskey:secret'
       env:
-        AWS_REGION: us-west-1
+        AWS_REGION: eu-west-2
         TF_VAR_test_run_id: ${{ github.run_id }}

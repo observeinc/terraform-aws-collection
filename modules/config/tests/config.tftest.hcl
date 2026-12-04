@@ -1,3 +1,12 @@
+# CI test tag (OIDC test only)
+provider "aws" {
+  default_tags {
+    tags = {
+      "aayoubi-test-ci-oidc" = "true"
+    }
+  }
+}
+
 run "default_include_all" {
   command = plan
   variables {

@@ -1,3 +1,12 @@
+# CI test tag (OIDC test only)
+provider "aws" {
+  default_tags {
+    tags = {
+      "aayoubi-test-ci-oidc" = "true"
+    }
+  }
+}
+
 variables {
   override_match        = "example"
   override_content_type = "application/x-csv;delimiter=space"
