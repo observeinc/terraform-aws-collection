@@ -1,0 +1,206 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Identity",
+      "Effect": "Allow",
+      "Action": [
+        "sts:GetCallerIdentity",
+        "iam:ListAccountAliases"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "TestServicesRegional",
+      "Effect": "Allow",
+      "Action": [
+        "s3:*",
+        "sqs:*",
+        "sns:*",
+        "lambda:*",
+        "logs:*",
+        "events:*",
+        "scheduler:*",
+        "firehose:*",
+        "kms:*",
+        "config:*",
+        "cloudtrail:*",
+        "cloudformation:*",
+        "cloudwatch:PutMetricStream",
+        "cloudwatch:GetMetricStream",
+        "cloudwatch:DeleteMetricStream",
+        "cloudwatch:ListMetricStreams",
+        "cloudwatch:StartMetricStreams",
+        "cloudwatch:StopMetricStreams",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource",
+        "cloudwatch:ListTagsForResource",
+        "tag:GetResources"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "IamReadOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:ListRoles",
+        "iam:ListRoleTags",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:GetPolicy",
+        "iam:GetPolicyVersion",
+        "iam:ListPolicyVersions",
+        "iam:ListPolicyTags",
+        "iam:ListPolicies"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "IamCreateOnlyWithCiTag",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:CreatePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:role/*",
+        "arn:aws:iam::ACCOUNT_ID:policy/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/obs-tf-aws-collection-ci": "true"
+        }
+      }
+    },
+    {
+      "Sid": "IamModifyOnlyCiTagged",
+      "Effect": "Allow",
+      "Action": [
+        "iam:DeleteRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:DeletePolicy",
+        "iam:CreatePolicyVersion",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:TagPolicy",
+        "iam:UntagPolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:role/*",
+        "arn:aws:iam::ACCOUNT_ID:policy/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/obs-tf-aws-collection-ci": "true"
+        }
+      }
+    },
+    {
+      "Sid": "IamAttachOnlyToCiTaggedRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/obs-tf-aws-collection-ci": "true"
+        },
+        "ArnLike": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::aws:policy/service-role/AWS_ConfigRole",
+            "arn:aws:iam::ACCOUNT_ID:policy/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "PassRoleToTestServicesOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": [
+            "lambda.amazonaws.com",
+            "firehose.amazonaws.com",
+            "config.amazonaws.com",
+            "streams.metrics.cloudwatch.amazonaws.com",
+            "events.amazonaws.com",
+            "scheduler.amazonaws.com",
+            "cloudtrail.amazonaws.com",
+            "s3.amazonaws.com",
+            "logs.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyRemovingCiTag",
+      "Effect": "Deny",
+      "Action": [
+        "iam:UntagRole",
+        "iam:UntagPolicy"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "aws:TagKeys": "obs-tf-aws-collection-ci"
+        }
+      }
+    },
+    {
+      "Sid": "DenyOutsideEuWest2ExceptGlobal",
+      "Effect": "Deny",
+      "NotAction": [
+        "iam:*",
+        "sts:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": "eu-west-2"
+        }
+      }
+    },
+    {
+      "Sid": "DenyOrgSecurityRules",
+      "Effect": "Deny",
+      "Action": "events:*",
+      "Resource": [
+        "arn:aws:events:*:ACCOUNT_ID:rule/SIRGuardDutyRule",
+        "arn:aws:events:*:ACCOUNT_ID:rule/SIRSecurityHubRule"
+      ]
+    },
+    {
+      "Sid": "DenyCiRoleSelfChange",
+      "Effect": "Deny",
+      "Action": "iam:*",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/obs-tf-aws-collection-gha-ci"
+    },
+    {
+      "Sid": "DenyPassSensitiveRoles",
+      "Effect": "Deny",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:role/Britive*",
+        "arn:aws:iam::ACCOUNT_ID:role/AWSReserved*",
+        "arn:aws:iam::ACCOUNT_ID:role/aws-reserved/*",
+        "arn:aws:iam::ACCOUNT_ID:role/aws-service-role/*",
+        "arn:aws:iam::ACCOUNT_ID:role/OrganizationAccountAccessRole",
+        "arn:aws:iam::ACCOUNT_ID:role/AWSControlTower*",
+        "arn:aws:iam::ACCOUNT_ID:role/stacksets-exec-*",
+        "arn:aws:iam::ACCOUNT_ID:role/obs-tf-aws-collection-gha-ci"
+      ]
+    }
+  ]
+}
