@@ -289,3 +289,10 @@ jobs:
                 aws logs delete-log-group --log-group-name "$lg"
               fi
             done || true
+
+    - name: Delete untagged test Lambda/Firehose log groups
+      # Recreated by still-running test functions after Terraform deleted them.
+      # eu-west-2 only, random test names, untagged, no matching function, >24h.
+      run: .github/scripts/cleanup-untagged-log-groups.sh ${{ inputs.dry_run && '--dry-run' || '' }}
+      env:
+        AWS_REGION: eu-west-2
