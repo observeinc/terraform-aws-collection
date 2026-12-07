@@ -50,7 +50,7 @@ for prefix in /aws/lambda/ /aws/firehose/; do
           echo "DELETE log group $lg"
           aws logs delete-log-group --region "$REGION" --log-group-name "$lg" || echo "FAILED to delete $lg"
         fi
-      done
+      done || true
 done
 
 # Orphaned schedules
@@ -75,4 +75,5 @@ aws scheduler list-schedules --region "$REGION" --group-name default \
         echo "DELETE schedule default/$sn (target gone)"
         aws scheduler delete-schedule --region "$REGION" --group-name default --name "$sn" || echo "FAILED to delete schedule $sn"
       fi
-    done
+    done || true
+exit 0
