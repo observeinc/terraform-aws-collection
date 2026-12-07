@@ -45,8 +45,8 @@ act() {
   local out
   if out=$("$@" 2>&1); then
     echo "DELETE $desc"
-  elif grep -qiE 'NotFound|NoSuch|does not exist|ResourceNotFound' <<<"$out"; then
-    echo "SKIP $desc (already gone; tag index lags)"
+  elif grep -qiE 'NotFound|NoSuch|does not exist|ResourceNotFound|being deleted|in progress' <<<"$out"; then
+    echo "SKIP $desc (already gone or being deleted)"
   else
     echo "FAILED $desc: $(tail -n1 <<<"$out")"
     FAILURES=$((FAILURES + 1))
@@ -90,6 +90,7 @@ cleanup_run() {
   local run="$1" arns
   echo "=== run ${run} (region ${REGION}, dry-run ${DRY_RUN})"
   arns=$(tagged_arns "$run")
+  RUN_ARNS="$arns"
   of_type() { grep -E "^arn:aws:$1" <<<"$arns" || true; }
 
   local fns buckets groups dests
@@ -98,25 +99,30 @@ cleanup_run() {
   groups=$(of_type 'logs:[^:]+:[0-9]+:log-group:')
   dests=$(printf '%s\n%s\n' "$fns" "$(of_type 'firehose:')")
 
-  # 1. schedules targeting our functions (Scheduler schedules can't be tagged)
-  if [[ -n "$fns" ]]; then
+  # 1. schedules targeting anything of this run (Scheduler schedules can't be
+  #    tagged; tests point them at our SQS queues and Lambdas)
+  if [[ -n "$arns" ]]; then
     local g n t
     while read -r g n; do
       [[ -z "$n" ]] && continue
       t=$(aws scheduler get-schedule --region "$REGION" --group-name "$g" --name "$n" --query Target.Arn --output text 2>/dev/null)
-      grep -qxF "$t" <<<"$fns" && act "schedule $g/$n" aws scheduler delete-schedule --region "$REGION" --group-name "$g" --name "$n"
+      [[ -n "$t" ]] && grep -qxF "$t" <<<"$arns" && act "schedule $g/$n" aws scheduler delete-schedule --region "$REGION" --group-name "$g" --name "$n"
     done < <(aws scheduler list-schedules --region "$REGION" --query 'Schedules[].[GroupName,Name]' --output text 2>/dev/null)
   fi
 
-  # 2. event source mappings of our functions, plus tagged ones whose function is gone
-  local fn u
+  # 2. event source mappings of our functions, plus tagged ones whose function
+  #    is gone (each UUID once; deletes are asynchronous)
+  local fn u done_esm=""
   for fn in $fns; do
     for u in $(aws lambda list-event-source-mappings --region "$REGION" --function-name "$fn" --query 'EventSourceMappings[].UUID' --output text 2>/dev/null | tr '\t' '\n' | grep -v '^None$'); do
       act "event source mapping $u ($(short "$fn"))" aws lambda delete-event-source-mapping --region "$REGION" --uuid "$u"
+      done_esm+=" $u "
     done
   done
   for a in $(of_type 'lambda:[^:]+:[0-9]+:event-source-mapping:'); do
-    act "event source mapping $(short "$a")" aws lambda delete-event-source-mapping --region "$REGION" --uuid "$(short "$a")"
+    u=$(short "$a")
+    [[ "$done_esm" == *" $u "* ]] && continue
+    act "event source mapping $u" aws lambda delete-event-source-mapping --region "$REGION" --uuid "$u"
   done
 
   # 3. subscription filters on our log groups, or sending to our Lambda/Firehose
@@ -277,6 +283,12 @@ leftovers() {
     exists "$a" || continue
     echo "LEFTOVER $(cut -d: -f3 <<<"$a") $(short "${a//\//:}")"; n=$((n + 1))
   done
+  local g sn t
+  while read -r g sn; do
+    [[ -z "$sn" || -z "${RUN_ARNS:-}" ]] && continue
+    t=$(aws scheduler get-schedule --region "$REGION" --group-name "$g" --name "$sn" --query Target.Arn --output text 2>/dev/null)
+    [[ -n "$t" ]] && grep -qxF "$t" <<<"$RUN_ARNS" && { echo "LEFTOVER scheduler schedule $g/$sn"; n=$((n + 1)); }
+  done < <(aws scheduler list-schedules --region "$REGION" --query 'Schedules[].[GroupName,Name]' --output text 2>/dev/null)
   local kind id r
   while read -r kind id r; do
     [[ "$r" == "$run" ]] || continue
