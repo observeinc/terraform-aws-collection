@@ -42,15 +42,14 @@ act() {
   # act <description> <command...>
   local desc="$1"; shift
   if $DRY_RUN; then echo "WOULD DELETE $desc"; return 0; fi
-  echo "DELETE $desc"
   local out
-  if ! out=$("$@" 2>&1); then
-    if grep -qiE 'NotFound|NoSuch|does not exist|ResourceNotFound' <<<"$out"; then
-      echo "  (already gone)"
-    else
-      echo "  FAILED: $(tail -n1 <<<"$out")"
-      FAILURES=$((FAILURES + 1))
-    fi
+  if out=$("$@" 2>&1); then
+    echo "DELETE $desc"
+  elif grep -qiE 'NotFound|NoSuch|does not exist|ResourceNotFound' <<<"$out"; then
+    echo "SKIP $desc (already gone; tag index lags)"
+  else
+    echo "FAILED $desc: $(tail -n1 <<<"$out")"
+    FAILURES=$((FAILURES + 1))
   fi
 }
 

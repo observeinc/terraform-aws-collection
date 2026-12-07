@@ -26,3 +26,12 @@ run "install" {
     ]
   }
 }
+
+# TEMPORARY (run B): forced failure to test fail-fast:false + cleanup-run. Revert after.
+run "temp_forced_failure" {
+  command = plan
+  assert {
+    condition     = false
+    error_message = "intentional failure for CI cleanup test"
+  }
+}
