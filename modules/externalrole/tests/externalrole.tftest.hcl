@@ -1,10 +1,6 @@
 # CI tags (OIDC test only). ci-run-id lets the cleanup jobs find this run's
-# resources; set via TF_VAR_ci_run_id=github.run_id, "local" otherwise.
-variable "ci_run_id" {
-  type    = string
-  default = "local"
-}
-
+# resources. Requires TF_VAR_ci_run_id (CI sets it to github.run_id; set any
+# value when running locally). A test-file default would override it.
 provider "aws" {
   default_tags {
     tags = {
