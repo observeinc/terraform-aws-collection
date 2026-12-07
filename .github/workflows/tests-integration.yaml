@@ -70,7 +70,7 @@ jobs:
 
     - name: Terraform min/max versions
       id: minMax
-      uses: clowdhaus/terraform-min-max@v2.1.0
+      uses: clowdhaus/terraform-min-max@v3.0.2
       with:
         directory: ${{ matrix.testfile }}
 
