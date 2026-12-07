@@ -1,8 +1,15 @@
-# CI test tag (OIDC test only)
+# CI tags (OIDC test only). ci-run-id lets the cleanup jobs find this run's
+# resources; set via TF_VAR_ci_run_id=github.run_id, "local" otherwise.
+variable "ci_run_id" {
+  type    = string
+  default = "local"
+}
+
 provider "aws" {
   default_tags {
     tags = {
       "aayoubi-test-ci-oidc" = "true"
+      "ci-run-id"            = var.ci_run_id
     }
   }
 }
@@ -16,12 +23,17 @@ run "create_bucket" {
   variables { setup = run.setup }
 }
 
-# Create test log groups to subscribe to
+# Create test log groups to subscribe to. Created outside Terraform, so
+# default_tags don't apply: tag explicitly so cleanup jobs can find it.
 run "create_log_groups" {
   module { source = "../testing/exec" }
   variables {
     command = "aws"
-    args    = ["logs", "create-log-group", "--log-group-name", "/test/${run.setup.short}/group-a"]
+    args    = ["logs", "create-log-group", "--log-group-name", "/test/${run.setup.short}/group-a", "--tags", "aayoubi-test-ci-oidc=true,ci-run-id=${var.ci_run_id}"]
+  }
+  assert {
+    condition     = output.exitcode == 0
+    error_message = "failed to create log group: ${output.error}"
   }
 }
 
@@ -79,5 +91,19 @@ run "check_filter_removed" {
   assert {
     condition     = output.output == "0"
     error_message = "subscription filter should have been pruned"
+  }
+}
+
+# Remove the log group created above (Terraform doesn't manage it, so teardown
+# won't). If an earlier step fails, the CI cleanup jobs remove it by tag.
+run "delete_log_groups" {
+  module { source = "../testing/exec" }
+  variables {
+    command = "aws"
+    args    = ["logs", "delete-log-group", "--log-group-name", "/test/${run.setup.short}/group-a"]
+  }
+  assert {
+    condition     = output.exitcode == 0
+    error_message = "failed to delete log group: ${output.error}"
   }
 }
