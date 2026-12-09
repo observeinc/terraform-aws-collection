@@ -9,7 +9,7 @@ terraform {
 
     observe = {
       source  = "observeinc/observe"
-      version = ">= 0.14.10"
+      version = "~> 0.14"
     }
     random = {
       source  = "hashicorp/random"

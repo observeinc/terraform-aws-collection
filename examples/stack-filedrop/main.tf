@@ -14,17 +14,11 @@ data "aws_caller_identity" "current" {}
 
 data "aws_partition" "current" {}
 
-data "observe_workspace" "default" {
-  name = "Default"
-}
-
 resource "observe_datastream" "this" {
-  workspace = data.observe_workspace.default.oid
-  name      = local.name
+  name = local.name
 }
 
 resource "observe_filedrop" "this" {
-  workspace  = data.observe_workspace.default.oid
   datastream = observe_datastream.this.oid
 
   config {

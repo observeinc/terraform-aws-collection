@@ -13,15 +13,10 @@ locals {
   collection_endpoint = trim(data.observe_ingest_info.this.collect_url, "https://")
 }
 
-data "observe_workspace" "default" {
-  name = "Default"
-}
-
 data "observe_ingest_info" "this" {}
 
 resource "observe_datastream" "this" {
-  workspace = data.observe_workspace.default.oid
-  name      = local.name
+  name = local.name
 }
 
 resource "observe_datastream_token" "this" {
