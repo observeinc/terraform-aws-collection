@@ -21,14 +21,14 @@ Note that this example may create resources which can cost money. Run terraform 
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.0 |
-| <a name="requirement_observe"></a> [observe](#requirement\_observe) | >= 0.14.10 |
+| <a name="requirement_observe"></a> [observe](#requirement\_observe) | ~> 0.14 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | >= 3.5.1 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
-| <a name="provider_observe"></a> [observe](#provider\_observe) | >= 0.14.10 |
+| <a name="provider_observe"></a> [observe](#provider\_observe) | ~> 0.14 |
 | <a name="provider_random"></a> [random](#provider\_random) | >= 3.5.1 |
 
 ## Modules
@@ -45,7 +45,6 @@ Note that this example may create resources which can cost money. Run terraform 
 | [observe_datastream_token.this](https://registry.terraform.io/providers/observeinc/observe/latest/docs/resources/datastream_token) | resource |
 | [random_string.run](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
 | [observe_ingest_info.this](https://registry.terraform.io/providers/observeinc/observe/latest/docs/data-sources/ingest_info) | data source |
-| [observe_workspace.default](https://registry.terraform.io/providers/observeinc/observe/latest/docs/data-sources/workspace) | data source |
 
 ## Inputs
 

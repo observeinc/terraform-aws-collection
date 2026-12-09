@@ -66,17 +66,11 @@ resource "aws_s3_bucket_notification" "source" {
   eventbridge = true
 }
 
-data "observe_workspace" "default" {
-  name = "Default"
-}
-
 resource "observe_datastream" "this" {
-  workspace = data.observe_workspace.default.oid
-  name      = local.name
+  name = local.name
 }
 
 resource "observe_filedrop" "this" {
-  workspace  = data.observe_workspace.default.oid
   datastream = observe_datastream.this.oid
 
   config {
