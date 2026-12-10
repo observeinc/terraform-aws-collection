@@ -8,6 +8,19 @@ locals {
     id  = module.s3_bucket[0].s3_bucket_id
     arn = module.s3_bucket[0].s3_bucket_arn
   } : var.s3_bucket
+
+  # s3-bucket v4 accepted JSON strings, single objects for list blocks and
+  # one-element lists for single blocks. v5 types lifecycle_rule strictly, so
+  # normalize here to keep existing s3_lifecycle_rule values working.
+  s3_lifecycle_rules = [
+    for rule in try(jsondecode(var.s3_lifecycle_rule), var.s3_lifecycle_rule) : merge(rule, {
+      expiration                    = try(flatten([rule.expiration])[0], null)
+      noncurrent_version_expiration = try(flatten([rule.noncurrent_version_expiration])[0], null)
+      filter                        = try(flatten([rule.filter])[0], null)
+      transition                    = [for t in flatten([try(rule.transition, [])]) : t if t != null]
+      noncurrent_version_transition = [for t in flatten([try(rule.noncurrent_version_transition, [])]) : t if t != null]
+    })
+  ]
 }
 
 resource "random_string" "this" {
@@ -25,18 +38,18 @@ moved {
 module "s3_bucket" {
   count   = local.create_s3_bucket ? 1 : 0
   source  = "terraform-aws-modules/s3-bucket/aws"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   bucket        = local.bucket_name
   acl           = "log-delivery-write"
   force_destroy = true
 
-  lifecycle_rule = var.s3_lifecycle_rule
+  lifecycle_rule = local.s3_lifecycle_rules
 
   logging = var.s3_logging ? {
     target_bucket = local.bucket_name
     target_prefix = "${local.s3_exported_prefix}S3ServerLogs/"
-  } : {}
+  } : null
 
   server_side_encryption_configuration = {
     rule = {
