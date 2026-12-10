@@ -1,3 +1,14 @@
+## [4.2.1](https://github.com/observeinc/terraform-aws-collection/compare/v4.2.0...v4.2.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* bump terraform-aws-modules/s3-bucket to v5 ([6a3b36c](https://github.com/observeinc/terraform-aws-collection/commit/6a3b36c0d377cdca0cd2402fd00df3ba47cc8508)), closes [#280](https://github.com/observeinc/terraform-aws-collection/issues/280)
+* resolve AWS provider deprecation warnings ([1c6baa2](https://github.com/observeinc/terraform-aws-collection/commit/1c6baa2c54d35198942bf9d9fab7272cdaba1956))
+* **stack:** create the bucket notification after the SNS topic policy ([b4a4b99](https://github.com/observeinc/terraform-aws-collection/commit/b4a4b99cab2a276a2c06407189133c686baad582))
+
+
+
 # [4.2.0](https://github.com/observeinc/terraform-aws-collection/compare/v4.1.1...v4.2.0) (2026-10-23)
 
 
