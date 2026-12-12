@@ -4,12 +4,22 @@ on:
   schedule:
     - cron: '0 3 * * *' # daily at 03:00 UTC
   workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        description: 'Only list what would be deleted (scheduled runs always delete)'
+        required: false
+        default: true
 
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    # main branch only, no approval (see infrastructure/ci-role).
+    environment: aws-ci-main
     permissions:
       actions: read
+      contents: read
+      id-token: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
@@ -17,11 +27,13 @@ jobs:
     - name: Configure AWS credentials
       uses: aws-actions/configure-aws-credentials@v6
       with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-region: us-west-2
+        role-to-assume: ${{ secrets.AWS_CI_ROLE_ARN }}
+        aws-region: eu-west-2
+        # Public repo: hide the account ID in logs.
+        mask-aws-account-id: true
 
-    - name: Delete orphaned CloudTrail trails
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned CloudTrail trails
       # examples/simple uses random_pet naming + ci-run-id tag
       run: |
         set -uo pipefail
@@ -49,7 +61,8 @@ jobs:
           fi
         done
 
-    - name: Delete orphaned SQS queues
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned SQS queues
       # examples use naming: tac-<run_id>-<example>
       run: |
         set -uo pipefail
@@ -74,7 +87,8 @@ jobs:
           fi
         done
 
-    - name: Delete orphaned CloudWatch log groups
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned CloudWatch log groups
       # Lambda: /aws/lambda/tac-<run_id>-<example>
       # Firehose: /aws/firehose/tac-<run_id>-<example>
       run: |
@@ -103,7 +117,8 @@ jobs:
           fi
         done
 
-    - name: Delete orphaned Lambda functions
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned Lambda functions
       run: |
         set -uo pipefail
         is_active() {
@@ -127,7 +142,8 @@ jobs:
           fi
         done
 
-    - name: Delete orphaned SNS topics
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned SNS topics
       run: |
         set -uo pipefail
         is_active() {
@@ -151,7 +167,8 @@ jobs:
           fi
         done
 
-    - name: Delete orphaned Kinesis Firehose delivery streams
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned Kinesis Firehose delivery streams
       # Logwriter examples create Firehose streams named tac-<run_id>-<example>
       run: |
         set -uo pipefail
@@ -189,7 +206,8 @@ jobs:
           next=$(echo "$names" | tail -1)
         done
 
-    - name: Delete orphaned EventBridge rules
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned EventBridge rules
       # Rules named tac-<run_id>-<example>-<random_suffix>; must remove targets before deleting rule
       run: |
         set -uo pipefail
@@ -218,7 +236,8 @@ jobs:
           fi
         done <<< "$rules"
 
-    - name: Delete orphaned Lambda event source mappings
+    - if: ${{ !inputs.dry_run }}
+      name: Delete orphaned Lambda event source mappings
       # SQS-to-Lambda mappings left behind when Lambda function was created but not cleaned up
       run: |
         set -uo pipefail
@@ -245,3 +264,49 @@ jobs:
             aws lambda delete-event-source-mapping --uuid "$uuid" 2>/dev/null || true
           fi
         done <<< "$mappings"
+
+    # Steps below run even if an older step failed, so one stuck resource
+    # does not stop the other passes. The job still ends red.
+    - name: checkout
+      if: ${{ !cancelled() }}
+      uses: actions/checkout@v7
+
+    - name: Delete resources tagged by finished CI runs
+      if: ${{ !cancelled() }}
+      # Same logic as the cleanup-run job in tests-integration, for every
+      # ci-run-id whose workflow run is no longer active.
+      run: .github/scripts/cleanup-by-run-id.sh --orphans ${{ inputs.dry_run && '--dry-run' || '' }}
+      env:
+        AWS_REGION: eu-west-2
+
+    - name: Delete orphaned subscriber test log groups
+      if: ${{ !cancelled() }}
+      # modules/subscriber test creates /test/<random_pet>-<hex>/group-a with the
+      # AWS CLI. Tagged ones are handled above; this catches untagged ones from
+      # older runs. Exact name pattern + older than 24h only. Fails on errors.
+      run: |
+        set -uo pipefail
+        cutoff=$(( ($(date +%s) - 86400) * 1000 ))
+        groups=$(aws logs describe-log-groups --log-group-name-prefix "/test/" \
+          --query "logGroups[?creationTime<\`${cutoff}\`].logGroupName" --output text) \
+          || { echo "::error::describe-log-groups failed"; exit 1; }
+        failures=0
+        while read -r lg; do
+          [[ -z "$lg" ]] && continue
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            echo "WOULD DELETE log group $lg"
+          else
+            echo "DELETE log group $lg"
+            aws logs delete-log-group --log-group-name "$lg" \
+              || { echo "::error::failed to delete $lg"; failures=$((failures + 1)); }
+          fi
+        done < <(tr '\t' '\n' <<<"$groups" | grep -E '^/test/[a-z]+-[a-z]+-[0-9a-f]+/group-a$' || true)
+        exit $(( failures > 0 ))
+
+    - name: Delete untagged test Lambda/Firehose log groups
+      if: ${{ !cancelled() }}
+      # Recreated by still-running test functions after Terraform deleted them.
+      # eu-west-2 only, random test names, untagged, no matching function, >24h.
+      run: .github/scripts/cleanup-untagged-log-groups.sh ${{ inputs.dry_run && '--dry-run' || '' }}
+      env:
+        AWS_REGION: eu-west-2
