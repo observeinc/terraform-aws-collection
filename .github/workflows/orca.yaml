@@ -17,12 +17,12 @@ jobs:
     steps:
       # Checkout your repository under $GITHUB_WORKSPACE, so your job can access it
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Important for pull request diff-awareness report
           fetch-depth: 0
       - name: Run Orca SAST Scan
-        uses: orcasecurity/shiftleft-sast-action@v1
+        uses: orcasecurity/shiftleft-sast-action@0de964b908a3c1ba234dcb18c44c7a2fd5aa3573 # v1.0.14
         with:
           api_token: ${{ secrets.ORCA_SECURITY_API_TOKEN }}
           project_key: ${{ env.PROJECT_KEY }}
@@ -30,7 +30,7 @@ jobs:
             # scanning the entire repository
             "."
       - name: Run Orca IaC Scan
-        uses: orcasecurity/shiftleft-iac-action@v1
+        uses: orcasecurity/shiftleft-iac-action@f171681da633548da011fa984c13b84f14744352 # v1
         with:
           api_token: ${{ secrets.ORCA_SECURITY_API_TOKEN }}
           project_key: ${{ env.PROJECT_KEY }}

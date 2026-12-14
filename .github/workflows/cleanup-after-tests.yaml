@@ -1,0 +1,69 @@
+name: Cleanup After PR Integration Tests
+
+# Deletes what a pull request run of tests-integration.yaml left behind.
+# workflow_run always uses this file from main, so PR code can't change it, and
+# it runs under aws-ci-main: one approval per PR run (for the tests), not two.
+# Deletes by default. Set the repository variable CI_CLEANUP_AFTER_TESTS_DRY_RUN
+# to 'true' to only list what it would delete.
+on:
+  workflow_run:
+    workflows: ["Run IAC Integration Tests"]
+    types: [completed]
+
+concurrency:
+  group: cleanup-after-tests-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup-run:
+    # Fork PRs never get AWS credentials, so they have nothing to clean.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    # main branch only, no approval (see infrastructure/ci-role).
+    environment: aws-ci-main
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+    # A re-run reuses the run ID: skip while it is active again, or if a newer
+    # attempt exists (its own completion triggers another cleanup).
+    - name: Check the run is still finished
+      id: run
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        RUN_ID: ${{ github.event.workflow_run.id }}
+        ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      run: |
+        read -r status attempt < <(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.status) \(.run_attempt)"') \
+          || { echo "::error::could not read run $RUN_ID"; exit 1; }
+        if [[ "$status" != completed || "$attempt" != "$ATTEMPT" ]]; then
+          echo "Run $RUN_ID is $status (attempt $attempt, triggered by $ATTEMPT): skipping"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Configure AWS credentials
+      if: steps.run.outputs.skip != 'true'
+      uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      with:
+        role-to-assume: ${{ secrets.AWS_CI_ROLE_ARN }}
+        aws-region: eu-west-2
+        # Public repo: hide the account ID in logs.
+        mask-aws-account-id: true
+
+    # Default ref for workflow_run is main; never check out the PR head here.
+    - name: checkout
+      if: steps.run.outputs.skip != 'true'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Delete resources tagged with the finished run
+      if: steps.run.outputs.skip != 'true'
+      # Only the numeric run ID is taken from the triggering run.
+      run: .github/scripts/cleanup-by-run-id.sh --run-id "$RUN_ID" $( [[ "$DRY_RUN" == "true" ]] && echo --dry-run )
+      env:
+        AWS_REGION: eu-west-2
+        RUN_ID: ${{ github.event.workflow_run.id }}
+        DRY_RUN: ${{ vars.CI_CLEANUP_AFTER_TESTS_DRY_RUN }}
