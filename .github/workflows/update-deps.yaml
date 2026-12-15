@@ -15,10 +15,10 @@ jobs:
     steps:
       # Checkout the repository
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: us-west-2
@@ -28,7 +28,7 @@ jobs:
 
       # Install and run updatecli
       - name: Setup updatecli
-        uses: updatecli/updatecli-action@v2
+        uses: updatecli/updatecli-action@6bfb9f2e6b20bfb283f94627d2f24659b8f38b8e # v2
 
       - name: Run updatecli
         run: |
@@ -40,7 +40,7 @@ jobs:
 
       # Use Peter Evans Pull Request Action to create a pull request
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "feat: update dependencies"
